@@ -1,0 +1,33 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AshrayDynamoDBAccess",
+      "Effect": "Allow",
+      "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Scan", "dynamodb:TransactWriteItems"],
+      "Resource": [
+        "arn:aws:dynamodb:REGION:ACCOUNT_ID:table/AshrayShelters",
+        "arn:aws:dynamodb:REGION:ACCOUNT_ID:table/AshrayIncidents",
+        "arn:aws:dynamodb:REGION:ACCOUNT_ID:table/AshrayReservations"
+      ]
+    },
+    {
+      "Sid": "AshrayS3MediaAccess",
+      "Effect": "Allow",
+      "Action": ["s3:PutObject", "s3:GetObject"],
+      "Resource": ["arn:aws:s3:::YOUR_BUCKET_NAME/*"]
+    },
+    {
+      "Sid": "AshrayTranscribeJobAccess",
+      "Effect": "Allow",
+      "Action": ["transcribe:StartTranscriptionJob", "transcribe:GetTranscriptionJob"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "PassTranscribeDataAccessRole",
+      "Effect": "Allow",
+      "Action": ["iam:PassRole"],
+      "Resource": "arn:aws:iam:REGION:ACCOUNT_ID:role/AshrayTranscribeDataAccessRole"
+    }
+  ]
+}
