@@ -5,8 +5,9 @@ import Brand from "./Brand";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { ASHRAY_DEMO_SERVICE_AREA } from "@/lib/map-constants";
 
-export default function TopBar({ location = "Delhi, India", notification = true }) {
+export default function TopBar({ location = ASHRAY_DEMO_SERVICE_AREA.label, notification = true }) {
   const [showNotifications, setShowNotifications] = useState(false);
   return (
     <header className="relative flex items-center justify-between gap-3 px-5 pt-5 pb-4">
@@ -15,7 +16,7 @@ export default function TopBar({ location = "Delhi, India", notification = true 
         <span className="h-7 w-px shrink-0 bg-[#e8e5dc]" />
         <div className="min-w-0">
           <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[.13em] text-[#8a8d83]"><MapPin size={11} /> Your location</div>
-          <div className="max-w-[135px] truncate text-xs font-semibold text-[#35453e]">{location}</div>
+          <div className="max-w-[145px] text-[11px] font-semibold leading-4 text-[#35453e]">{location}</div>
         </div>
       </div>
       {notification && <div className="relative shrink-0">

@@ -5,21 +5,33 @@ import { ArrowRight, CloudMoon, Mic, MapPin, ShieldCheck, Snowflake, Wind } from
 import TopBar from "@/components/TopBar";
 import BottomNav from "@/components/BottomNav";
 import ShelterCard from "@/components/ShelterCard";
-import { getShelters } from "@/lib/api";
+import { getShelters, getWeather } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
+import { ASHRAY_DEMO_SERVICE_AREA } from "@/lib/map-constants";
 
 export default function CitizenHome() {
   const [shelters, setShelters] = useState([]);
-  const [location, setLocation] = useState("Location not shared");
-  const [coords, setCoords] = useState(null);
+  const [location] = useState(ASHRAY_DEMO_SERVICE_AREA.label);
+  const [coords] = useState({ latitude: ASHRAY_DEMO_SERVICE_AREA.latitude, longitude: ASHRAY_DEMO_SERVICE_AREA.longitude });
   const [loading, setLoading] = useState(true);
+  const [weather, setWeather] = useState(null);
+  const [weatherLoading, setWeatherLoading] = useState(true);
+  const [weatherMessage, setWeatherMessage] = useState("Share your location to see local weather.");
   useEffect(() => {
-    getShelters().then((d) => setShelters(d.items || d.shelters || d)).catch((e) => { setShelters([]); toast.error(`Could not load nearby shelters: ${e.message}`); }).finally(() => setLoading(false));
-    if (navigator.geolocation) navigator.geolocation.getCurrentPosition((p) => { setLocation(`${p.coords.latitude.toFixed(3)}, ${p.coords.longitude.toFixed(3)}`); setCoords({ latitude: p.coords.latitude, longitude: p.coords.longitude }); }, () => {}, { enableHighAccuracy: false, timeout: 5000 });
+    let active = true;
+    getShelters().then((d) => { if (active) setShelters(d.items || d.shelters || d); }).catch((e) => { if (active) { setShelters([]); toast.error(`Could not load nearby shelters: ${e.message}`); } }).finally(() => { if (active) setLoading(false); });
+    // Home/map demo mode is anchored to the Delhi seed-data service area so the
+    // location label, nearby list and OpenWeather card remain consistent.
+    // Citizen emergency reports still capture actual device GPS on the report page.
+    getWeather(ASHRAY_DEMO_SERVICE_AREA.latitude, ASHRAY_DEMO_SERVICE_AREA.longitude)
+      .then((current) => { if (active) { setWeather(current); setWeatherMessage(""); } })
+      .catch((e) => { if (active) setWeatherMessage(e.message || "Current weather is unavailable."); })
+      .finally(() => { if (active) setWeatherLoading(false); });
+    return () => { active = false; };
   }, []);
   const nearbyShelters = shelters.map((s) => {
     if (!coords || !Number.isFinite(Number(s.latitude)) || !Number.isFinite(Number(s.longitude))) return s;
@@ -47,8 +59,14 @@ export default function CitizenHome() {
       </CardContent>
     </Card>
     <section className="mx-5 mt-5 grid grid-cols-2 gap-3">
-      <Card><CardContent className="p-4"><div className="flex items-center justify-between text-muted-foreground"><CloudMoon size={17}/><span className="text-[9px] font-bold uppercase tracking-wider">Tonight</span></div><div className="mt-2 text-2xl font-bold text-[#293f34]">8°<span className="ml-1 text-xs font-medium text-muted-foreground">C</span></div><p className="mt-1 text-[11px] text-muted-foreground">Illustrative demo value</p></CardContent></Card>
-      <Card><CardContent className="p-4"><div className="flex items-center justify-between text-muted-foreground"><Wind size={17}/><span className="text-[9px] font-bold uppercase tracking-wider">Risk level</span></div><div className="mt-2 text-2xl font-bold text-amber-700">High</div><p className="mt-1 text-[11px] text-muted-foreground">Illustrative demo forecast</p></CardContent></Card>
+      <Card><CardContent className="p-4">
+        <div className="flex items-center justify-between text-muted-foreground"><CloudMoon size={17}/><span className="text-[9px] font-bold uppercase tracking-wider">Weather now</span></div>
+        {weatherLoading ? <Skeleton className="mt-3 h-10 w-24"/> : weather ? <><div className="mt-2 flex items-center gap-1">{weather.icon && <img src={`https://openweathermap.org/img/wn/${weather.icon}@2x.png`} alt="" className="h-10 w-10"/>}<div className="text-2xl font-bold text-[#293f34]">{Math.round(weather.temperature_c)}°<span className="ml-1 text-xs font-medium text-muted-foreground">C</span></div></div><p className="mt-1 truncate text-[11px] capitalize text-muted-foreground">{weather.description} · {weather.location}</p></> : <p className="mt-3 text-[11px] leading-4 text-muted-foreground">{weatherMessage}</p>}
+      </CardContent></Card>
+      <Card><CardContent className="p-4">
+        <div className="flex items-center justify-between text-muted-foreground"><Wind size={17}/><span className="text-[9px] font-bold uppercase tracking-wider">Feels like</span></div>
+        {weatherLoading ? <Skeleton className="mt-3 h-10 w-24"/> : weather ? <><div className="mt-2 text-2xl font-bold text-[#293f34]">{Math.round(weather.feels_like_c)}°<span className="ml-1 text-xs font-medium text-muted-foreground">C</span></div><p className="mt-1 text-[11px] text-muted-foreground">Wind {Number(weather.wind_speed_mps || 0).toFixed(1)} m/s · Humidity {weather.humidity_percent ?? "—"}%</p></> : <p className="mt-3 text-[11px] leading-4 text-muted-foreground">Live conditions will appear here when location is available.</p>}
+      </CardContent></Card>
     </section>
     <section className="mt-7 px-5">
       <div className="mb-3 flex items-end justify-between"><div><p className="eyebrow">CLOSE TO YOU</p><h2 className="mt-1 text-lg font-bold text-[#263e33]">Nearby shelters</h2></div><Button asChild variant="link" size="sm" className="h-auto px-0 text-xs"><Link href="/citizen/explore">View map <ArrowRight/></Link></Button></div>

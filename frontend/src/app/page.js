@@ -1,31 +1,53 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ShieldCheck, HeartHandshake, Users, ArrowRight, SunSnow, UserRound, Check } from "lucide-react";
+import { ShieldCheck, HeartHandshake, Users, ArrowRight, SunSnow, UserRound, Check, LockKeyhole, Globe2 } from "lucide-react";
 import Brand from "@/components/Brand";
-import { saveSession } from "@/lib/auth";
+import { beginCognitoSignIn, isCognitoConfigured, isDemoAuthEnabled, saveSession } from "@/lib/auth";
+import { useAuth } from "@/components/AuthProvider";
+import { getMyProfile } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
 
-const roles = [
+const demoRoles = [
   { id: "citizen", label: "Citizen", detail: "Find a safe shelter or request help", icon: UserRound },
   { id: "volunteer", label: "Volunteer", detail: "Verify shelters and support field teams", icon: HeartHandshake },
   { id: "admin", label: "Admin", detail: "Coordinate shelters and rescue requests", icon: ShieldCheck },
 ];
 
+function destination(role) {
+  return role === "admin" ? "/admin" : role === "volunteer" ? "/volunteer" : "/citizen";
+}
+
 export default function LoginPage() {
   const [role, setRole] = useState("citizen");
-  const [name, setName] = useState("");
+  const [working, setWorking] = useState(false);
   const router = useRouter();
-  function enter(e) {
-    e?.preventDefault();
-    const user = { user_id: `${role}-${(name.trim() || "demo-user").toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, name: name.trim() || "Demo User", role };
-    saveSession(user);
-    router.push(role === "citizen" ? "/citizen" : `/${role}`);
+  const { user, loading, setUser } = useAuth();
+  useEffect(() => { if (!loading && user) router.replace(destination(user.role)); }, [loading, user, router]);
+
+  async function continueWithCognito() {
+    setWorking(true);
+    try { await beginCognitoSignIn(); }
+    catch (error) { toast.error(error.message || "Could not start secure sign-in"); setWorking(false); }
   }
+
+  async function enterDemo() {
+    const demoUser = {
+      user_id: `demo-${role}-local`,
+      name: role === "admin" ? "Demo Administrator" : role === "volunteer" ? "Demo Volunteer" : "Demo Citizen",
+      email: `${role}@demo.ashrayai.local`, role, groups: [role], is_demo: true,
+    };
+    saveSession(demoUser);
+    setUser(demoUser);
+    // Create the matching local demo profile row, just as Cognito sign-in syncs
+    // a real user record on first authentication.
+    try { await getMyProfile(); } catch { /* local API can be started after the UI */ }
+    router.replace(destination(role));
+  }
+
   return <main className="login-page">
     <section className="login-left">
       <div className="relative z-10 flex h-full flex-col justify-between p-7 sm:p-10">
@@ -36,30 +58,27 @@ export default function LoginPage() {
           <p className="mt-5 max-w-sm text-sm leading-6 text-white/75">One connected place to find verified shelter, ask for help and coordinate support during cold nights.</p>
           <div className="mt-9 flex flex-wrap items-center gap-5 text-xs text-white/70"><span className="flex items-center gap-2"><ShieldCheck size={15}/> Ground-verified</span><span className="flex items-center gap-2"><Users size={15}/> Community powered</span></div>
         </div>
-        <p className="text-[10px] tracking-wide text-white/45">ASHRAYAI · WINTER RESPONSE DEMO</p>
+        <p className="text-[10px] tracking-wide text-white/45">ASHRAYAI · WINTER RESPONSE NETWORK</p>
       </div>
     </section>
     <section className="login-right">
-      <form onSubmit={enter} className="w-full max-w-[430px]">
+      <div className="w-full max-w-[430px]">
         <div className="mb-8 lg:hidden"><Brand/></div>
         <p className="eyebrow">WELCOME TO ASHRAYAI</p>
-        <h2 className="mt-2 text-3xl font-bold tracking-tight text-[#203c32]">Sign in to continue</h2>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">Choose how you are using AshrayAI today.</p>
-        <Card className="mt-7 border-[#e8e8e0] shadow-sm">
-          <CardContent className="space-y-5 p-5">
-            <div className="space-y-2"><Label htmlFor="display-name">Your name</Label><Input id="display-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Enter your name" autoComplete="name" /></div>
-            <div className="space-y-3"><Label>Continue as</Label>
-              {roles.map((r) => { const Icon = r.icon; const selected = role === r.id; return <button type="button" key={r.id} onClick={() => setRole(r.id)} aria-pressed={selected} className={`role-option ${selected ? "selected" : ""}`}>
-                <span className="role-icon"><Icon size={19}/></span>
-                <span className="min-w-0 flex-1 text-left"><b className="block text-sm text-[#263d33]">{r.label}</b><small className="mt-0.5 block text-xs text-[#848b83]">{r.detail}</small></span>
-                <span className={`grid h-5 w-5 place-items-center rounded-full border ${selected ? "border-primary bg-primary text-white" : "border-[#cbd1c8] bg-white"}`}>{selected && <Check size={12}/>}</span>
-              </button>; })}
-            </div>
-            <Button type="submit" size="lg" variant="accent" className="w-full">Continue <ArrowRight/></Button>
-          </CardContent>
-        </Card>
-        <p className="mt-4 flex items-start gap-2 text-center text-[10px] leading-5 text-[#9a9d95]"><ShieldCheck size={13} className="mt-1 shrink-0"/> Demo sign-in only. Add Amazon Cognito or your identity provider before production use.</p>
-      </form>
+        <h2 className="mt-2 text-3xl font-bold tracking-tight text-[#203c32]">Sign in securely</h2>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">Your account keeps your requests, shelter reservations and updates together.</p>
+        {isCognitoConfigured ? <Card className="mt-7 border-[#e8e8e0] shadow-sm"><CardContent className="space-y-4 p-5">
+          <div className="flex items-start gap-3 rounded-xl bg-[#f5f8f4] p-4"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-primary shadow-sm"><LockKeyhole size={19}/></span><div><p className="text-sm font-semibold text-[#2b4337]">Amazon Cognito sign-in</p><p className="mt-1 text-xs leading-5 text-muted-foreground">Use your registered email or an identity provider enabled by your organization. Password recovery and verification are handled securely by Cognito.</p></div></div>
+          <Button size="lg" variant="accent" className="w-full" onClick={continueWithCognito} disabled={working}>{working ? "Connecting securely…" : <>Continue to sign in <ArrowRight/></>}</Button>
+          <p className="text-center text-[10px] leading-5 text-muted-foreground"><ShieldCheck size={12} className="mr-1 inline"/> Your role is assigned by your AshrayAI account. Selecting a role in the browser cannot grant administrator access.</p>
+        </CardContent></Card> : isDemoAuthEnabled ? <Card className="mt-7 border-amber-200 shadow-sm"><CardContent className="space-y-5 p-5">
+          <Badge variant="warning">Local demo authentication</Badge>
+          <p className="text-xs leading-5 text-muted-foreground">Choose a preview role to test the screens locally. This mode is not secure and must be disabled before deployment.</p>
+          <div className="space-y-3">{demoRoles.map((item) => { const Icon = item.icon; const selected = role === item.id; return <button type="button" key={item.id} onClick={() => setRole(item.id)} aria-pressed={selected} className={`role-option ${selected ? "selected" : ""}`}><span className="role-icon"><Icon size={19}/></span><span className="min-w-0 flex-1 text-left"><b className="block text-sm text-[#263d33]">{item.label}</b><small className="mt-0.5 block text-xs text-[#848b83]">{item.detail}</small></span><span className={`grid h-5 w-5 place-items-center rounded-full border ${selected ? "border-primary bg-primary text-white" : "border-[#cbd1c8] bg-white"}`}>{selected && <Check size={12}/>}</span></button>; })}</div>
+          <Button size="lg" variant="accent" className="w-full" onClick={enterDemo}>Enter local preview <ArrowRight/></Button>
+        </CardContent></Card> : <Card className="mt-7"><CardContent className="p-5"><div className="flex items-center gap-3"><Globe2 className="text-primary"/><div><p className="text-sm font-semibold">Authentication is not configured</p><p className="mt-1 text-xs leading-5 text-muted-foreground">Add Cognito settings to frontend/.env.local, or enable local demo authentication for development.</p></div></div></CardContent></Card>}
+        <p className="mt-5 text-center text-[10px] leading-5 text-[#9a9d95]">By continuing, you agree to use AshrayAI only to request or coordinate legitimate emergency assistance.</p>
+      </div>
     </section>
   </main>;
 }

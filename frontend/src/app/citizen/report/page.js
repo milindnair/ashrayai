@@ -20,7 +20,7 @@ export default function VoiceReportPage() {
   const router = useRouter();
   const recorderRef = useRef(null); const streamRef = useRef(null); const chunksRef = useRef([]); const timerRef = useRef(null);
   const [recording, setRecording] = useState(false); const [seconds, setSeconds] = useState(0); const [audioUrl, setAudioUrl] = useState("");
-  const [transcript, setTranscript] = useState(""); const [language, setLanguage] = useState("hi-IN"); const [jobId, setJobId] = useState(""); const [transcriptionStatus, setTranscriptionStatus] = useState("idle");
+  const [transcript, setTranscript] = useState(""); const [language, setLanguage] = useState("auto"); const [detectedLanguage, setDetectedLanguage] = useState(""); const [jobId, setJobId] = useState(""); const [transcriptionStatus, setTranscriptionStatus] = useState("idle");
   const [photo, setPhoto] = useState(null); const [photoKey, setPhotoKey] = useState(""); const [photoStatus, setPhotoStatus] = useState("idle");
   const [location, setLocation] = useState(null); const [locationLabel, setLocationLabel] = useState("Getting your location…");
   const [groupSize, setGroupSize] = useState("1"); const [groupType, setGroupType] = useState("individual"); const [medical, setMedical] = useState(false); const [notes, setNotes] = useState(""); const [submitting, setSubmitting] = useState(false);
@@ -35,7 +35,7 @@ export default function VoiceReportPage() {
       try {
         const result = await getTranscription(jobId);
         if (!active) return;
-        if (result.status === "COMPLETED") { setTranscript(result.transcript || ""); setTranscriptionStatus("completed"); toast.success("Voice note transcribed", { id: "voice-transcription" }); }
+        if (result.status === "COMPLETED") { setTranscript(result.transcript || ""); setDetectedLanguage(result.language_name || result.language_code || ""); setTranscriptionStatus("completed"); toast.success(`Voice note transcribed${result.language_name ? ` (${result.language_name})` : ""}`, { id: "voice-transcription" }); }
         else if (["FAILED", "NOT_CONFIGURED", "ERROR"].includes(result.status)) { setTranscriptionStatus("manual"); notifyError(result.message || "Automatic transcription is unavailable. Please type or edit the transcript below."); }
       } catch (e) { if (active) { setTranscriptionStatus("manual"); notifyError(e.message); } }
     };
@@ -59,7 +59,7 @@ export default function VoiceReportPage() {
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
         setAudioUrl(URL.createObjectURL(blob)); stream.getTracks().forEach((t) => t.stop());
         setTranscriptionStatus("processing"); setJobId("");
-        try { toast.loading("Transcribing voice note with Groq Whisper…", { id: "voice-transcription" }); const result = await startTranscription(blob, language); if (result.status === "NOT_CONFIGURED") { setTranscriptionStatus("manual"); toast.error(result.message || "Groq Whisper is not configured. Type your request below.", { id: "voice-transcription" }); } else { setJobId(result.job_id); } }
+        try { toast.loading("Transcribing voice note with Groq Whisper…", { id: "voice-transcription" }); const result = await startTranscription(blob, language, location, locationLabel); if (result.language_name || result.language_code) setDetectedLanguage(result.language_name || result.language_code); if (result.status === "NOT_CONFIGURED") { setTranscriptionStatus("manual"); toast.error(result.message || "Groq Whisper is not configured. Type your request below.", { id: "voice-transcription" }); } else { setJobId(result.job_id); } }
         catch (e) { setTranscriptionStatus("manual"); toast.error(`Transcription could not start: ${e.message}. You can type the request manually.`, { id: "voice-transcription" }); }
       };
       recorder.start(); setRecording(true); setSeconds(0); timerRef.current = setInterval(() => setSeconds((v) => v + 1), 1000);
@@ -104,12 +104,13 @@ export default function VoiceReportPage() {
     </Card>
 
     <Card className="mx-5 mt-4">
-      <CardHeader className="pb-3"><div className="flex items-start justify-between gap-3"><div><CardTitle>Voice transcription</CardTitle><CardDescription className="mt-1">Review and correct what we understood.</CardDescription></div><div className="w-36"><Select value={language} onValueChange={setLanguage}><SelectTrigger aria-label="Transcription language"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="hi-IN">Hindi</SelectItem><SelectItem value="en-IN">English (India)</SelectItem></SelectContent></Select></div></div></CardHeader>
+      <CardHeader className="pb-3"><div className="flex items-start justify-between gap-3"><div><CardTitle>Voice transcription</CardTitle><CardDescription className="mt-1">Review and correct what we understood.</CardDescription></div><div className="w-36"><Select value={language} onValueChange={setLanguage}><SelectTrigger aria-label="Transcription language"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="auto">Auto-detect</SelectItem><SelectItem value="en-IN">English</SelectItem><SelectItem value="hi-IN">Hindi</SelectItem></SelectContent></Select></div></div></CardHeader>
       <CardContent className="pt-0">
         {audioUrl && <audio controls src={audioUrl} className="mb-3 h-9 w-full"/>}
         {transcriptionStatus === "processing" && <AshrayLoader compact label="Transcribing voice note with Groq Whisper" />}
         {transcriptionStatus === "processing" && <Badge variant="warning" className="mb-3"><Loader2 className="animate-spin"/> Groq Whisper is processing the audio…</Badge>}
         {transcriptionStatus === "completed" && <Badge variant="success" className="mb-3"><CheckCircle2/> Transcription complete. Please review it.</Badge>}
+        {detectedLanguage && <p className="mb-2 text-[11px] text-muted-foreground">Detected spoken language: <span className="font-semibold capitalize text-[#365342]">{detectedLanguage}</span></p>}
         <Textarea value={transcript} onChange={(e) => setTranscript(e.target.value)} rows={4} placeholder="Your transcript will appear here. You can also type your request manually…" className="min-h-[116px] resize-y"/>
       </CardContent>
     </Card>
