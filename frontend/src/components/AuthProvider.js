@@ -5,22 +5,36 @@ import { Hub } from "aws-amplify/utils";
 import { fetchAuthSession, getCurrentUser } from "aws-amplify/auth";
 import {
   clearSession, configureCognito, getRoleFromGroups, getSession, isCognitoConfigured,
-  isDemoAuthEnabled, saveSession,
+  isLocalPreviewAuthEnabled, saveSession,
 } from "@/lib/auth";
 import AshrayLoader from "@/components/AshrayLoader";
+import { toast } from "sonner";
 
 const AuthContext = createContext(null);
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
+function cleanDisplayName(value) {
+  const name = String(value || "").trim();
+  const compact = name.toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (!name || ["ashrayaiuser", "ashrayai"].includes(compact)) return "";
+  return name;
+}
+
 function routeProfile(profile, fallback) {
+  const groups = profile?.cognito_groups?.length ? profile.cognito_groups : (fallback.groups || []);
+  const groupRole = getRoleFromGroups(groups);
+  const displayName = cleanDisplayName(profile?.display_name) || cleanDisplayName(fallback.name)
+    || String(profile?.email || fallback.email || "").split("@", 1)[0]
+    || fallback.username || "Your profile";
   return {
     ...fallback,
     ...(profile || {}),
     user_id: fallback.user_id,
-    name: profile?.display_name || fallback.name,
-    role: fallback.role,
+    name: displayName,
+    role: groupRole || profile?.role || fallback.role || "citizen",
+    groups,
     email: fallback.email || profile?.email || "",
-    is_demo: fallback.is_demo,
+    is_preview: fallback.is_preview,
   };
 }
 
@@ -39,34 +53,51 @@ export function AuthProvider({ children }) {
         const fallback = {
           user_id: idClaims.sub || cognitoUser.userId,
           username: cognitoUser.username,
-          name: idClaims.name || idClaims.preferred_username || idClaims.email || cognitoUser.username,
+          name: idClaims.name || idClaims.preferred_username || [idClaims.given_name, idClaims.family_name].filter(Boolean).join(" ") || String(idClaims.email || "").split("@", 1)[0] || cognitoUser.username,
           email: idClaims.email || "",
           role: getRoleFromGroups(groups),
           groups,
-          is_demo: false,
+          is_preview: false,
         };
         const bearer = session.tokens?.accessToken?.toString();
         let profile = null;
         if (bearer) {
           try {
             const response = await fetch(`${API}/api/profile/me`, { headers: { Authorization: `Bearer ${bearer}` }, cache: "no-store" });
-            if (response.ok) profile = await response.json();
-          } catch { /* Profile sync can retry when the user opens Profile. */ }
+            if (!response.ok) {
+              let detail = "Your account could not be provisioned. Check the backend Cognito and DynamoDB permissions.";
+              try { const body = await response.json(); detail = body.detail || detail; } catch { /* response body may be empty */ }
+              const syncError = new Error(detail);
+              syncError.code = "PROFILE_SYNC_FAILED";
+              throw syncError;
+            }
+            profile = await response.json();
+          } catch (error) {
+            if (error?.code === "PROFILE_SYNC_FAILED") throw error;
+            const syncError = new Error("Could not connect to AshrayAI to finish setting up your account.");
+            syncError.code = "PROFILE_SYNC_FAILED";
+            throw syncError;
+          }
+        } else {
+          const syncError = new Error("No valid sign-in token is available. Please sign in again.");
+          syncError.code = "PROFILE_SYNC_FAILED";
+          throw syncError;
         }
         const next = routeProfile(profile, fallback);
         saveSession(next);
         setUser(next);
         return next;
-      } catch {
+      } catch (error) {
         clearSession();
         setUser(null);
+        if (error?.code === "PROFILE_SYNC_FAILED") toast.error(error.message, { duration: 6500 });
         return null;
       }
     }
-    if (isDemoAuthEnabled) {
-      const demo = getSession();
-      setUser(demo?.is_demo ? demo : null);
-      return demo?.is_demo ? demo : null;
+    if (isLocalPreviewAuthEnabled) {
+      const preview = getSession();
+      setUser(preview?.is_preview ? preview : null);
+      return preview?.is_preview ? preview : null;
     }
     setUser(null);
     return null;
@@ -110,13 +141,13 @@ export function AuthGate({ children }) {
       window.location.replace(user.role === "volunteer" ? "/volunteer" : "/citizen");
       return;
     }
-    if (path.startsWith("/volunteer") && !["volunteer", "admin"].includes(user.role)) {
-      window.location.replace("/citizen");
+    if (path.startsWith("/volunteer") && user.role !== "volunteer") {
+      window.location.replace(user.role === "admin" ? "/admin" : "/citizen");
       return;
     }
   }, [loading, path, user]);
 
-  if (path && path !== "/" && path !== "/auth/callback" && (loading || !user || (path.startsWith("/admin") && user.role !== "admin") || (path.startsWith("/volunteer") && !["volunteer", "admin"].includes(user.role)))) {
+  if (path && path !== "/" && path !== "/auth/callback" && (loading || !user || (path.startsWith("/admin") && user.role !== "admin") || (path.startsWith("/volunteer") && user.role !== "volunteer"))) {
     return <main className="app-screen min-h-screen"><AshrayLoader label="Securing your AshrayAI session" /></main>;
   }
   return children;

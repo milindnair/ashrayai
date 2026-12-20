@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 480" fill="none">
+  <defs>
+    <linearGradient id="sky" x1="100" y1="20" x2="840" y2="480" gradientUnits="userSpaceOnUse"><stop stop-color="#e8f0e7"/><stop offset="1" stop-color="#cbdccf"/></linearGradient>
+    <linearGradient id="wall" x1="280" y1="180" x2="660" y2="420" gradientUnits="userSpaceOnUse"><stop stop-color="#fbfaf4"/><stop offset="1" stop-color="#e3e9de"/></linearGradient>
+  </defs>
+  <rect width="960" height="480" rx="28" fill="url(#sky)"/>
+  <circle cx="780" cy="92" r="42" fill="#f7dcae" opacity=".9"/>
+  <path d="M0 360c130-54 236-52 354-9 118 43 225 47 344-1 107-43 184-44 262-13v143H0V360Z" fill="#b6cbb9"/>
+  <path d="m222 221 258-138 258 138v191H222V221Z" fill="#8da895" opacity=".28"/>
+  <path d="m248 226 232-125 232 125" stroke="#557963" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M286 218h388v194H286V218Z" fill="url(#wall)" stroke="#799682" stroke-width="8"/>
+  <path d="M426 290c0-30 24-54 54-54s54 24 54 54v122H426V290Z" fill="#6c8d77"/>
+  <path d="M329 268h68v64h-68v-64Zm234 0h68v64h-68v-64Z" fill="#c9e1df" stroke="#85a99c" stroke-width="8"/>
+  <path d="M363 268v64m-34-32h68m200-32v64m-34-32h68" stroke="#85a99c" stroke-width="6"/>
+  <path d="M170 412h620" stroke="#799682" stroke-width="10" stroke-linecap="round" opacity=".6"/>
+  <path d="M198 406c-6-52 20-82 48-82s50 30 44 82m402 0c-6-52 20-82 48-82s50 30 44 82" stroke="#6f9679" stroke-width="14" stroke-linecap="round"/>
+  <path d="M156 412h104m394 0h104" stroke="#587a63" stroke-width="8" stroke-linecap="round"/>
+  <text x="480" y="458" fill="#557360" font-family="Arial,sans-serif" font-size="18" text-anchor="middle" letter-spacing="3">ASHRAYAI SHELTER</text>
+</svg>

@@ -5,9 +5,9 @@ import Brand from "./Brand";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ASHRAY_DEMO_SERVICE_AREA } from "@/lib/map-constants";
+import { ASHRAY_SERVICE_AREA } from "@/lib/map-constants";
 
-export default function TopBar({ location = ASHRAY_DEMO_SERVICE_AREA.label, notification = true }) {
+export default function TopBar({ location = ASHRAY_SERVICE_AREA.label, notification = true }) {
   const [showNotifications, setShowNotifications] = useState(false);
   return (
     <header className="relative flex items-center justify-between gap-3 px-5 pt-5 pb-4">

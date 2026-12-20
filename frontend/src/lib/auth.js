@@ -6,7 +6,7 @@ const COGNITO_USER_POOL_ID = process.env.NEXT_PUBLIC_COGNITO_USER_POOL_ID || "";
 const COGNITO_USER_POOL_CLIENT_ID = process.env.NEXT_PUBLIC_COGNITO_USER_POOL_CLIENT_ID || "";
 const COGNITO_DOMAIN = process.env.NEXT_PUBLIC_COGNITO_DOMAIN || "";
 export const isCognitoConfigured = Boolean(COGNITO_USER_POOL_ID && COGNITO_USER_POOL_CLIENT_ID && COGNITO_DOMAIN);
-export const isDemoAuthEnabled = process.env.NEXT_PUBLIC_DEMO_AUTH === "true";
+export const isLocalPreviewAuthEnabled = process.env.NEXT_PUBLIC_LOCAL_PREVIEW_AUTH === "true";
 let configured = false;
 
 export function configureCognito() {
@@ -98,7 +98,7 @@ export async function getIdTokenClaims() {
       email: claims.email || "",
       role: getRoleFromGroups(groups),
       groups,
-      is_demo: false,
+      is_preview: false,
     };
   } catch {
     return null;
@@ -110,13 +110,13 @@ export async function getApiAuthHeaders() {
     const token = await getAccessToken();
     if (token) return { Authorization: `Bearer ${token}` };
   }
-  if (isDemoAuthEnabled) {
-    const demoUser = getSession();
-    if (demoUser?.is_demo && demoUser.user_id && demoUser.role) {
+  if (isLocalPreviewAuthEnabled) {
+    const previewUser = getSession();
+    if (previewUser?.is_preview && previewUser.user_id && previewUser.role) {
       return {
-        "X-Demo-User-Id": demoUser.user_id,
-        "X-Demo-User-Name": demoUser.name || "Demo User",
-        "X-Demo-Role": demoUser.role,
+        "X-Preview-User-Id": previewUser.user_id,
+        "X-Preview-User-Name": previewUser.name || "Preview account",
+        "X-Preview-Role": previewUser.role,
       };
     }
   }

@@ -11,12 +11,12 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
-import { ASHRAY_DEMO_SERVICE_AREA } from "@/lib/map-constants";
+import { ASHRAY_SERVICE_AREA } from "@/lib/map-constants";
 
 export default function CitizenHome() {
   const [shelters, setShelters] = useState([]);
-  const [location] = useState(ASHRAY_DEMO_SERVICE_AREA.label);
-  const [coords] = useState({ latitude: ASHRAY_DEMO_SERVICE_AREA.latitude, longitude: ASHRAY_DEMO_SERVICE_AREA.longitude });
+  const [location] = useState(ASHRAY_SERVICE_AREA.label);
+  const [coords] = useState({ latitude: ASHRAY_SERVICE_AREA.latitude, longitude: ASHRAY_SERVICE_AREA.longitude });
   const [loading, setLoading] = useState(true);
   const [weather, setWeather] = useState(null);
   const [weatherLoading, setWeatherLoading] = useState(true);
@@ -24,10 +24,10 @@ export default function CitizenHome() {
   useEffect(() => {
     let active = true;
     getShelters().then((d) => { if (active) setShelters(d.items || d.shelters || d); }).catch((e) => { if (active) { setShelters([]); toast.error(`Could not load nearby shelters: ${e.message}`); } }).finally(() => { if (active) setLoading(false); });
-    // Home/map demo mode is anchored to the Delhi seed-data service area so the
+    // The home/map view is anchored to the Delhi shelter service area so the
     // location label, nearby list and OpenWeather card remain consistent.
     // Citizen emergency reports still capture actual device GPS on the report page.
-    getWeather(ASHRAY_DEMO_SERVICE_AREA.latitude, ASHRAY_DEMO_SERVICE_AREA.longitude)
+    getWeather(ASHRAY_SERVICE_AREA.latitude, ASHRAY_SERVICE_AREA.longitude)
       .then((current) => { if (active) { setWeather(current); setWeatherMessage(""); } })
       .catch((e) => { if (active) setWeatherMessage(e.message || "Current weather is unavailable."); })
       .finally(() => { if (active) setWeatherLoading(false); });
@@ -41,7 +41,7 @@ export default function CitizenHome() {
     const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(coords.latitude)) * Math.cos(toRad(Number(s.latitude))) * Math.sin(dLon / 2) ** 2;
     return { ...s, distance_km: 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) };
   }).sort((a, b) => (a.distance_km ?? Infinity) - (b.distance_km ?? Infinity));
-  return <main className="app-screen pb-28">
+  return <main className="app-screen min-h-screen space-y-6 overflow-x-hidden pb-28">
     <TopBar location={location}/>
     <section className="px-5 pt-2">
       <p className="eyebrow">WINTER RESPONSE</p>
@@ -72,7 +72,7 @@ export default function CitizenHome() {
       <div className="mb-3 flex items-end justify-between"><div><p className="eyebrow">CLOSE TO YOU</p><h2 className="mt-1 text-lg font-bold text-[#263e33]">Nearby shelters</h2></div><Button asChild variant="link" size="sm" className="h-auto px-0 text-xs"><Link href="/citizen/explore">View map <ArrowRight/></Link></Button></div>
       {loading ? <div className="space-y-3"><Skeleton className="h-32"/><Skeleton className="h-32"/></div> : nearbyShelters.length ? <div className="space-y-3">{nearbyShelters.slice(0, 3).map((s) => <ShelterCard key={s.shelter_id || s.id} shelter={s} compact/>)}</div> : <div className="empty-state"><MapPin size={23}/><p className="mt-2 text-sm font-semibold">Shelters will appear here</p><p className="mt-1 text-xs">Connect the backend or add verified shelter records.</p></div>}
     </section>
-    <Card className="mx-5 mt-6"><CardContent className="flex items-start gap-2 p-4"><ShieldCheck size={17} className="mt-0.5 shrink-0 text-[#2b8766]"/><div><p className="text-xs font-bold text-[#33483b]">Trust the verified count</p><p className="mt-1 text-xs leading-5 text-muted-foreground">We show beds that are verified as usable, not just the number reported on paper.</p><Badge variant="secondary" className="mt-2">Verified availability first</Badge></div></CardContent></Card>
+    <Card className="mx-5 mt-6"><CardContent className="flex items-start gap-2 p-4"><ShieldCheck size={17} className="mt-0.5 shrink-0 text-[#2b8766]"/><div><p className="text-xs font-bold text-[#33483b]">Availability with context</p><p className="mt-1 text-xs leading-5 text-muted-foreground">Shelter listings distinguish verified capacity from indicative records. Confirm indicative availability before travelling.</p><Badge variant="secondary" className="mt-2">Safety and capacity checks</Badge></div></CardContent></Card>
     <BottomNav/>
   </main>;
 }
